@@ -162,6 +162,14 @@ Every contribution is welcome, for more informations regarding contributions ref
 
 ______________________________________________________________________
 
+## AI Usage
+
+The code and documentation authored by the project maintainer are 100% human-written, with no AI involvement.
+
+Any bugs, questionable design decisions, or unexpected behavior are entirely a human skill issue. [Mine](https://github.com/TynK-M) , specifically.
+
+______________________________________________________________________
+
 ## License
 
 See the [MIT License](LICENSE) for details.
