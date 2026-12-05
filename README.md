@@ -166,7 +166,7 @@ ______________________________________________________________________
 
 The code and documentation authored by the project maintainer are 100% human-written, with no AI involvement.
 
-Any bugs, questionable design decisions, or unexpected behavior are entirely a human skill issue. [Mine](https://github.com/TynK-M) , specifically.
+Any bugs, questionable design decisions, or unexpected behavior are entirely a human skill issue. [Mine](https://github.com/TynK-M), specifically.
 
 ______________________________________________________________________
 
