@@ -15,7 +15,7 @@ pub fn main() !void {
     );
     defer arena.deinit();
 
-    var parser = zarko.Parser.init(arena.allocator(), csv, .{});
+    var parser = try zarko.Parser.init(arena.allocator(), csv, .{});
 
     while (try parser.next()) |record| {
         for (record.fields) |field| {

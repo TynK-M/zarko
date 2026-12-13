@@ -51,7 +51,7 @@ pub const FileParser = struct {
             .filepath = filepath,
             .dialect = dialect,
             .input = input,
-            .parser = Parser.init(allocator, input, dialect),
+            .parser = try Parser.init(allocator, input, dialect),
         };
     }
 

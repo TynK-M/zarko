@@ -49,7 +49,7 @@ pub const FileWriter = struct {
         self: *FileWriter,
         fields: []const []const u8,
     ) !void {
-        var writer = Writer.init(
+        var writer = try Writer.init(
             &self.file_writer.interface,
             self.dialect,
         );
@@ -69,7 +69,7 @@ pub const FileWriter = struct {
         self: *FileWriter,
         field: []const u8,
     ) !void {
-        var writer = Writer.init(
+        var writer = try Writer.init(
             &self.file_writer.interface,
             self.dialect,
         );

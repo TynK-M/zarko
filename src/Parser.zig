@@ -37,7 +37,9 @@ pub const Parser = struct {
         allocator: std.mem.Allocator,
         input: []const u8,
         dialect: Dialect,
-    ) Parser {
+    ) Dialect.Error!Parser {
+        try dialect.validate();
+
         return .{
             .input = input,
             .pos = 0,
@@ -264,27 +266,27 @@ fn borrowsFromInput(input: []const u8, field: []const u8) bool {
 }
 
 test "empty input yields no records" {
-    var parser = Parser.init(std.testing.allocator, "", .{});
+    var parser = try Parser.init(std.testing.allocator, "", .{});
 
     try expectDone(&parser);
 }
 
 test "single row without a trailing line ending" {
-    var parser = Parser.init(std.testing.allocator, "a,b,c", .{});
+    var parser = try Parser.init(std.testing.allocator, "a,b,c", .{});
 
     try expectRecord(&parser, &.{ "a", "b", "c" });
     try expectDone(&parser);
 }
 
 test "trailing line ending does not produce an extra record" {
-    var parser = Parser.init(std.testing.allocator, "a,b\n", .{});
+    var parser = try Parser.init(std.testing.allocator, "a,b\n", .{});
 
     try expectRecord(&parser, &.{ "a", "b" });
     try expectDone(&parser);
 }
 
 test "multiple rows" {
-    var parser = Parser.init(std.testing.allocator, "a,b\nc,d\ne,f", .{});
+    var parser = try Parser.init(std.testing.allocator, "a,b\nc,d\ne,f", .{});
 
     try expectRecord(&parser, &.{ "a", "b" });
     try expectRecord(&parser, &.{ "c", "d" });
@@ -293,77 +295,77 @@ test "multiple rows" {
 }
 
 test "single field row" {
-    var parser = Parser.init(std.testing.allocator, "only", .{});
+    var parser = try Parser.init(std.testing.allocator, "only", .{});
 
     try expectRecord(&parser, &.{"only"});
     try expectDone(&parser);
 }
 
 test "interior empty field" {
-    var parser = Parser.init(std.testing.allocator, "a,,b", .{});
+    var parser = try Parser.init(std.testing.allocator, "a,,b", .{});
 
     try expectRecord(&parser, &.{ "a", "", "b" });
     try expectDone(&parser);
 }
 
 test "trailing separator produces a trailing empty field" {
-    var parser = Parser.init(std.testing.allocator, "a,", .{});
+    var parser = try Parser.init(std.testing.allocator, "a,", .{});
 
     try expectRecord(&parser, &.{ "a", "" });
     try expectDone(&parser);
 }
 
 test "quoted field containing the separator" {
-    var parser = Parser.init(std.testing.allocator, "a,\"b,c\",d", .{});
+    var parser = try Parser.init(std.testing.allocator, "a,\"b,c\",d", .{});
 
     try expectRecord(&parser, &.{ "a", "b,c", "d" });
     try expectDone(&parser);
 }
 
 test "quoted field containing a line ending" {
-    var parser = Parser.init(std.testing.allocator, "\"one\ntwo\",x", .{});
+    var parser = try Parser.init(std.testing.allocator, "\"one\ntwo\",x", .{});
 
     try expectRecord(&parser, &.{ "one\ntwo", "x" });
     try expectDone(&parser);
 }
 
 test "empty quoted field" {
-    var parser = Parser.init(std.testing.allocator, "a,\"\",b", .{});
+    var parser = try Parser.init(std.testing.allocator, "a,\"\",b", .{});
 
     try expectRecord(&parser, &.{ "a", "", "b" });
     try expectDone(&parser);
 }
 
 test "escaped quote inside a quoted field" {
-    var parser = Parser.init(std.testing.allocator, "\"say \"\"hi\"\"\"", .{});
+    var parser = try Parser.init(std.testing.allocator, "\"say \"\"hi\"\"\"", .{});
 
     try expectRecord(&parser, &.{"say \"hi\""});
     try expectDone(&parser);
 }
 
 test "field that is only an escaped quote" {
-    var parser = Parser.init(std.testing.allocator, "\"\"\"\"", .{});
+    var parser = try Parser.init(std.testing.allocator, "\"\"\"\"", .{});
 
     try expectRecord(&parser, &.{"\""});
     try expectDone(&parser);
 }
 
 test "escaped quote at the end of a quoted field" {
-    var parser = Parser.init(std.testing.allocator, "\"a\"\"\"", .{});
+    var parser = try Parser.init(std.testing.allocator, "\"a\"\"\"", .{});
 
     try expectRecord(&parser, &.{"a\""});
     try expectDone(&parser);
 }
 
 test "quote is literal data in an unquoted field" {
-    var parser = Parser.init(std.testing.allocator, "a\"b,c", .{});
+    var parser = try Parser.init(std.testing.allocator, "a\"b,c", .{});
 
     try expectRecord(&parser, &.{ "a\"b", "c" });
     try expectDone(&parser);
 }
 
 test "a quote only opens a field when it is the first byte" {
-    var parser = Parser.init(std.testing.allocator, "a, \"b,c\"", .{});
+    var parser = try Parser.init(std.testing.allocator, "a, \"b,c\"", .{});
 
     try expectRecord(&parser, &.{ "a", " \"b", "c\"" });
     try expectDone(&parser);
@@ -372,7 +374,7 @@ test "a quote only opens a field when it is the first byte" {
 test "unquoted fields borrow from the input" {
     const input = "abc,def";
 
-    var parser = Parser.init(std.testing.allocator, input, .{});
+    var parser = try Parser.init(std.testing.allocator, input, .{});
     var record = (try parser.next()).?;
     defer record.deinit(parser.allocator);
 
@@ -383,7 +385,7 @@ test "unquoted fields borrow from the input" {
 test "quoted fields without escapes borrow from the input" {
     const input = "\"b,c\"";
 
-    var parser = Parser.init(std.testing.allocator, input, .{});
+    var parser = try Parser.init(std.testing.allocator, input, .{});
     var record = (try parser.next()).?;
     defer record.deinit(parser.allocator);
 
@@ -393,7 +395,7 @@ test "quoted fields without escapes borrow from the input" {
 test "a row can mix allocated and borrowed fields" {
     const input = "\"x\"\"y\",plain";
 
-    var parser = Parser.init(std.testing.allocator, input, .{});
+    var parser = try Parser.init(std.testing.allocator, input, .{});
     var record = (try parser.next()).?;
     defer record.deinit(parser.allocator);
 
@@ -405,25 +407,25 @@ test "a row can mix allocated and borrowed fields" {
 }
 
 test "unterminated quoted field" {
-    var parser = Parser.init(std.testing.allocator, "\"abc", .{});
+    var parser = try Parser.init(std.testing.allocator, "\"abc", .{});
 
     try testing.expectError(Error.UnterminatedQuote, parser.next());
 }
 
 test "trailing escaped quote leaves the field unterminated" {
-    var parser = Parser.init(std.testing.allocator, "\"a\"\"", .{});
+    var parser = try Parser.init(std.testing.allocator, "\"a\"\"", .{});
 
     try testing.expectError(Error.UnterminatedQuote, parser.next());
 }
 
 test "stray byte after a closing quote is rejected" {
-    var parser = Parser.init(std.testing.allocator, "\"ab\"x,c", .{});
+    var parser = try Parser.init(std.testing.allocator, "\"ab\"x,c", .{});
 
     try testing.expectError(Error.InvalidCsv, parser.next());
 }
 
 test "blank line yields a record with one empty field" {
-    var parser = Parser.init(std.testing.allocator, "a\n\nb", .{});
+    var parser = try Parser.init(std.testing.allocator, "a\n\nb", .{});
 
     try expectRecord(&parser, &.{"a"});
     try expectRecord(&parser, &.{""});
@@ -432,7 +434,7 @@ test "blank line yields a record with one empty field" {
 }
 
 test "tsv dialect" {
-    var parser = Parser.init(std.testing.allocator, "a\tb\nc\td", builtin_dialects.tsv);
+    var parser = try Parser.init(std.testing.allocator, "a\tb\nc\td", builtin_dialects.tsv);
 
     try expectRecord(&parser, &.{ "a", "b" });
     try expectRecord(&parser, &.{ "c", "d" });
@@ -440,7 +442,7 @@ test "tsv dialect" {
 }
 
 test "semicolon dialect" {
-    var parser = Parser.init(std.testing.allocator, "a;b\nc;d", builtin_dialects.semicolon);
+    var parser = try Parser.init(std.testing.allocator, "a;b\nc;d", builtin_dialects.semicolon);
 
     try expectRecord(&parser, &.{ "a", "b" });
     try expectRecord(&parser, &.{ "c", "d" });
@@ -448,7 +450,7 @@ test "semicolon dialect" {
 }
 
 test "excel dialect uses crlf line endings" {
-    var parser = Parser.init(std.testing.allocator, "a,b\r\nc,d", builtin_dialects.excel);
+    var parser = try Parser.init(std.testing.allocator, "a,b\r\nc,d", builtin_dialects.excel);
 
     try expectRecord(&parser, &.{ "a", "b" });
     try expectRecord(&parser, &.{ "c", "d" });
@@ -457,7 +459,7 @@ test "excel dialect uses crlf line endings" {
 
 test "custom quote character" {
     const dialect = Dialect{ .quote = '\'' };
-    var parser = Parser.init(std.testing.allocator, "a,'b,c'", dialect);
+    var parser = try Parser.init(std.testing.allocator, "a,'b,c'", dialect);
 
     try expectRecord(&parser, &.{ "a", "b,c" });
     try expectDone(&parser);
@@ -470,7 +472,7 @@ test "readme example" {
         \\QuoteTest,"312","Hello, ""World!"""
     ;
 
-    var parser = Parser.init(std.testing.allocator, csv, .{});
+    var parser = try Parser.init(std.testing.allocator, csv, .{});
 
     try expectRecord(&parser, &.{ "name", "age", "city" });
     try expectRecord(&parser, &.{ "Matteo", "22", "Rome" });
@@ -487,7 +489,7 @@ test "preserves crlf line endings inside quoted fields" {
         "with multiple\r\n" ++
         "CRLF line breaks\"\r\n" ++
         "3,normal field\r\n";
-    var parser = Parser.init(std.testing.allocator, csv, .{ .line_ending = .crlf });
+    var parser = try Parser.init(std.testing.allocator, csv, .{ .line_ending = .crlf });
 
     try expectRecord(&parser, &.{ "id", "description" });
     try expectRecord(&parser, &.{ "1", "This field contains\r\na CRLF line break" });
