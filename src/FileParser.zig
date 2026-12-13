@@ -27,9 +27,6 @@ pub const FileParser = struct {
     /// Parser operating on `input`.
     parser: Parser,
 
-    /// The CSV dialect used while parsing.
-    dialect: Dialect,
-
     /// Creates a file parser for the given CSV file path.
     pub fn init(
         io: std.Io,
@@ -49,7 +46,6 @@ pub const FileParser = struct {
             .allocator = allocator,
             .io = io,
             .filepath = filepath,
-            .dialect = dialect,
             .input = input,
             .parser = try Parser.init(allocator, input, dialect),
         };
@@ -58,6 +54,14 @@ pub const FileParser = struct {
     /// Releases all memory owned by the file parser.
     pub fn deinit(self: *FileParser) void {
         self.allocator.free(self.input);
+    }
+
+    /// Sets the dialect to a new provided version.
+    ///
+    /// This is a safe API for changing the `Dialect` which validates it
+    /// before setting it and checks the parsing has not already started.
+    pub fn setDialect(self: *Parser, dialect: Dialect) !void {
+        try self.parser.setDialect(dialect);
     }
 
     /// Returns the next record, or null at EOF.

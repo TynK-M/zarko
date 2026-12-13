@@ -24,6 +24,15 @@ pub const Writer = struct {
         };
     }
 
+    /// Sets the dialect to a new provided version.
+    ///
+    /// This is a safe API for changing the `Dialect` which validates it
+    /// before setting it.
+    pub fn setDialect(self: *Writer, dialect: Dialect) Dialect.Error!void {
+        try dialect.validate();
+        self.dialect = dialect;
+    }
+
     /// Writes one CSV record.
     ///
     /// Fields are quoted when necessary. Quotes inside quoted fields are

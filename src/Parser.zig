@@ -11,6 +11,9 @@ pub const Error = error{
 
     /// A quoted field was not terminated before the end of the input.
     UnterminatedQuote,
+
+    // The parser is trying to be modified while already started parsing.
+    ParserAlreadyStarted,
 };
 
 /// Parses CSV data into records.
@@ -46,6 +49,17 @@ pub const Parser = struct {
             .dialect = dialect,
             .allocator = allocator,
         };
+    }
+
+    /// Sets the dialect to a new provided version.
+    ///
+    /// This is a safe API for changing the `Dialect` which validates it
+    /// before setting it and checks the parsing has not already started.
+    pub fn setDialect(self: *Parser, dialect: Dialect) !void {
+        if (self.pos != 0) return error.ParserAlreadyStarted;
+
+        try dialect.validate();
+        self.dialect = dialect;
     }
 
     /// Checks if the current position in the buffer is a line ending.
