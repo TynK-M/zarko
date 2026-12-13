@@ -12,11 +12,25 @@ pub const Writer = struct {
     dialect: Dialect,
 
     /// Creates a writer from the given `std.Io.Writer`.
-    pub fn init(writer: *std.Io.Writer, dialect: Dialect) Writer {
+    pub fn init(
+        writer: *std.Io.Writer,
+        dialect: Dialect,
+    ) Dialect.Error!Writer {
+        try dialect.validate();
+
         return .{
             .writer = writer,
             .dialect = dialect,
         };
+    }
+
+    /// Sets the dialect to a new provided version.
+    ///
+    /// This is a safe API for changing the `Dialect` which validates it
+    /// before setting it.
+    pub fn setDialect(self: *Writer, dialect: Dialect) Dialect.Error!void {
+        try dialect.validate();
+        self.dialect = dialect;
     }
 
     /// Writes one CSV record.
@@ -89,7 +103,7 @@ test "writes an empty record" {
     var buffer: [128]u8 = undefined;
     var io_writer = std.Io.Writer.fixed(&buffer);
 
-    var writer = Writer.init(&io_writer, .{});
+    var writer = try Writer.init(&io_writer, .{});
 
     try writer.writeRecord(&.{});
 
@@ -103,7 +117,7 @@ test "writes a record" {
     var buffer: [128]u8 = undefined;
     var io_writer = std.Io.Writer.fixed(&buffer);
 
-    var writer = Writer.init(&io_writer, .{});
+    var writer = try Writer.init(&io_writer, .{});
 
     try writer.writeRecord(&.{
         "name",
@@ -121,7 +135,7 @@ test "writes multiple records" {
     var buffer: [256]u8 = undefined;
     var io_writer = std.Io.Writer.fixed(&buffer);
 
-    var writer = Writer.init(&io_writer, .{});
+    var writer = try Writer.init(&io_writer, .{});
 
     try writer.writeRecord(&.{
         "alice",
@@ -146,7 +160,7 @@ test "writes an empty field" {
     var buffer: [128]u8 = undefined;
     var io_writer = std.Io.Writer.fixed(&buffer);
 
-    var writer = Writer.init(&io_writer, .{});
+    var writer = try Writer.init(&io_writer, .{});
 
     try writer.writeRecord(&.{
         "hello",
@@ -164,7 +178,7 @@ test "quotes field containing separator" {
     var buffer: [128]u8 = undefined;
     var io_writer = std.Io.Writer.fixed(&buffer);
 
-    var writer = Writer.init(&io_writer, .{});
+    var writer = try Writer.init(&io_writer, .{});
 
     try writer.writeRecord(&.{
         "hello",
@@ -181,7 +195,7 @@ test "escapes quotes by doubling them" {
     var buffer: [128]u8 = undefined;
     var io_writer = std.Io.Writer.fixed(&buffer);
 
-    var writer = Writer.init(&io_writer, .{});
+    var writer = try Writer.init(&io_writer, .{});
 
     try writer.writeRecord(&.{
         "hello",
@@ -198,7 +212,7 @@ test "quotes field containing newline" {
     var buffer: [128]u8 = undefined;
     var io_writer = std.Io.Writer.fixed(&buffer);
 
-    var writer = Writer.init(&io_writer, .{});
+    var writer = try Writer.init(&io_writer, .{});
 
     try writer.writeRecord(&.{
         "hello",
@@ -215,7 +229,7 @@ test "quotes field containing carriage return" {
     var buffer: [128]u8 = undefined;
     var io_writer = std.Io.Writer.fixed(&buffer);
 
-    var writer = Writer.init(&io_writer, .{
+    var writer = try Writer.init(&io_writer, .{
         .line_ending = .crlf,
     });
 
@@ -234,7 +248,7 @@ test "quotes field containing quote without separator" {
     var buffer: [128]u8 = undefined;
     var io_writer = std.Io.Writer.fixed(&buffer);
 
-    var writer = Writer.init(&io_writer, .{});
+    var writer = try Writer.init(&io_writer, .{});
 
     try writer.writeRecord(&.{
         "hello",
@@ -251,7 +265,7 @@ test "handles field containing separator, quote and newline" {
     var buffer: [256]u8 = undefined;
     var io_writer = std.Io.Writer.fixed(&buffer);
 
-    var writer = Writer.init(&io_writer, .{});
+    var writer = try Writer.init(&io_writer, .{});
 
     try writer.writeRecord(&.{
         "a,b\"c\nd",
@@ -267,7 +281,7 @@ test "supports custom separator" {
     var buffer: [128]u8 = undefined;
     var io_writer = std.Io.Writer.fixed(&buffer);
 
-    var writer = Writer.init(&io_writer, .{
+    var writer = try Writer.init(&io_writer, .{
         .separator = ';',
     });
 
@@ -286,7 +300,7 @@ test "quotes custom separator" {
     var buffer: [128]u8 = undefined;
     var io_writer = std.Io.Writer.fixed(&buffer);
 
-    var writer = Writer.init(&io_writer, .{
+    var writer = try Writer.init(&io_writer, .{
         .separator = ';',
     });
 
@@ -305,7 +319,7 @@ test "supports custom quote character" {
     var buffer: [128]u8 = undefined;
     var io_writer = std.Io.Writer.fixed(&buffer);
 
-    var writer = Writer.init(&io_writer, .{
+    var writer = try Writer.init(&io_writer, .{
         .quote = '\'',
     });
 
@@ -324,7 +338,7 @@ test "supports CRLF line endings" {
     var buffer: [128]u8 = undefined;
     var io_writer = std.Io.Writer.fixed(&buffer);
 
-    var writer = Writer.init(&io_writer, .{
+    var writer = try Writer.init(&io_writer, .{
         .line_ending = .crlf,
     });
 
@@ -343,7 +357,7 @@ test "quotes fields containing CRLF" {
     var buffer: [128]u8 = undefined;
     var io_writer = std.Io.Writer.fixed(&buffer);
 
-    var writer = Writer.init(&io_writer, .{
+    var writer = try Writer.init(&io_writer, .{
         .line_ending = .crlf,
     });
 
@@ -362,7 +376,7 @@ test "writes fields individually" {
     var buffer: [128]u8 = undefined;
     var io_writer = std.Io.Writer.fixed(&buffer);
 
-    var writer = Writer.init(&io_writer, .{});
+    var writer = try Writer.init(&io_writer, .{});
 
     try writer.writeField("hello");
     try io_writer.writeByte(',');
@@ -378,7 +392,7 @@ test "handles empty strings without quoting" {
     var buffer: [128]u8 = undefined;
     var io_writer = std.Io.Writer.fixed(&buffer);
 
-    var writer = Writer.init(&io_writer, .{});
+    var writer = try Writer.init(&io_writer, .{});
 
     try writer.writeField("");
 
@@ -391,7 +405,8 @@ test "handles empty strings without quoting" {
 test "quotes carriage return in LF dialect" {
     var buffer: [128]u8 = undefined;
     var io_writer = std.Io.Writer.fixed(&buffer);
-    var writer = Writer.init(&io_writer, .{
+
+    var writer = try Writer.init(&io_writer, .{
         .line_ending = .lf,
     });
 
@@ -406,7 +421,8 @@ test "quotes carriage return in LF dialect" {
 test "quotes line feed in CR dialect" {
     var buffer: [128]u8 = undefined;
     var io_writer = std.Io.Writer.fixed(&buffer);
-    var writer = Writer.init(&io_writer, .{
+
+    var writer = try Writer.init(&io_writer, .{
         .line_ending = .cr,
     });
 
@@ -421,7 +437,8 @@ test "quotes line feed in CR dialect" {
 test "quotes line feed in CRLF dialect" {
     var buffer: [128]u8 = undefined;
     var io_writer = std.Io.Writer.fixed(&buffer);
-    var writer = Writer.init(&io_writer, .{
+
+    var writer = try Writer.init(&io_writer, .{
         .line_ending = .crlf,
     });
 

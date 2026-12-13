@@ -1,5 +1,6 @@
 //! Defines CSV dialect configuration options.
 
+const std = @import("std");
 const LineEnding = @import("LineEnding.zig").LineEnding;
 
 /// Configuration options that define how CSV data is formatted.
@@ -8,6 +9,12 @@ const LineEnding = @import("LineEnding.zig").LineEnding;
 /// or writing CSV data, including fields separators, quoting, and line
 /// endings.
 pub const Dialect = struct {
+    /// Errors that can occur when validating a CSV dialect.
+    pub const Error = error{
+        /// The current dialect is invalid.
+        InvalidDialect,
+    };
+
     /// Field separator character.
     ///
     /// Defaults to a comma (`,`).
@@ -31,6 +38,26 @@ pub const Dialect = struct {
     /// Returns wheter `c: character` is the configured quote character.
     pub fn isQuote(self: Dialect, c: u8) bool {
         return c == self.quote;
+    }
+
+    /// Validates the dialect configuration.
+    ///
+    /// A valid dialect must satisfy:
+    /// - Separator and quote characters and line ending must differ.
+    /// - Neither separator nor quote can be a line-ending character.
+    pub fn validate(self: Dialect) Error!void {
+        const line_ending = self.line_ending.bytes();
+
+        if (self.separator == self.quote or
+            std.mem.indexOfScalar(u8, line_ending, self.separator) != null or
+            std.mem.indexOfScalar(u8, line_ending, self.quote) != null or
+            self.separator == '\r' or
+            self.separator == '\n' or
+            self.quote == '\r' or
+            self.quote == '\n')
+        {
+            return error.InvalidDialect;
+        }
     }
 
     /// Returns whether a line ending starts at `pos` in `input`.
@@ -62,8 +89,152 @@ pub const Dialect = struct {
     }
 };
 
-const std = @import("std");
 const testing = std.testing;
+
+test "validates default dialect" {
+    try (Dialect{}).validate();
+}
+
+test "rejects identical separator and quote" {
+    const dialect = Dialect{
+        .separator = ',',
+        .quote = ',',
+    };
+
+    try testing.expectError(
+        error.InvalidDialect,
+        dialect.validate(),
+    );
+}
+
+test "rejects newline separator" {
+    const dialect = Dialect{
+        .separator = '\n',
+    };
+
+    try testing.expectError(
+        error.InvalidDialect,
+        dialect.validate(),
+    );
+}
+
+test "rejects carriage return separator" {
+    const dialect = Dialect{
+        .separator = '\r',
+    };
+
+    try testing.expectError(
+        error.InvalidDialect,
+        dialect.validate(),
+    );
+}
+
+test "rejects newline quote" {
+    const dialect = Dialect{
+        .quote = '\n',
+    };
+
+    try testing.expectError(
+        error.InvalidDialect,
+        dialect.validate(),
+    );
+}
+
+test "rejects carriage return quote" {
+    const dialect = Dialect{
+        .quote = '\r',
+    };
+
+    try testing.expectError(
+        error.InvalidDialect,
+        dialect.validate(),
+    );
+}
+
+test "rejects LF as separator with LF line ending" {
+    const dialect = Dialect{
+        .separator = '\n',
+        .line_ending = .lf,
+    };
+
+    try testing.expectError(
+        error.InvalidDialect,
+        dialect.validate(),
+    );
+}
+
+test "rejects CR as separator with CRLF line ending" {
+    const dialect = Dialect{
+        .separator = '\r',
+        .line_ending = .crlf,
+    };
+
+    try testing.expectError(
+        error.InvalidDialect,
+        dialect.validate(),
+    );
+}
+
+test "rejects LF as quote with LF line ending" {
+    const dialect = Dialect{
+        .quote = '\n',
+        .line_ending = .lf,
+    };
+
+    try testing.expectError(
+        error.InvalidDialect,
+        dialect.validate(),
+    );
+}
+
+test "rejects CR as quote with CRLF line ending" {
+    const dialect = Dialect{
+        .quote = '\r',
+        .line_ending = .crlf,
+    };
+
+    try testing.expectError(
+        error.InvalidDialect,
+        dialect.validate(),
+    );
+}
+
+test "rejects CRLF separator collisions" {
+    const dialect = Dialect{
+        .separator = '\r',
+        .line_ending = .crlf,
+    };
+
+    try testing.expectError(
+        error.InvalidDialect,
+        dialect.validate(),
+    );
+}
+
+test "rejects LF quote collisions with CRLF" {
+    const dialect = Dialect{
+        .quote = '\n',
+        .line_ending = .crlf,
+    };
+
+    try testing.expectError(
+        error.InvalidDialect,
+        dialect.validate(),
+    );
+}
+
+test "accepts valid custom dialects" {
+    const dialects = [_]Dialect{
+        .{ .separator = ';' },
+        .{ .separator = '\t' },
+        .{ .separator = '|' },
+        .{ .separator = ':' },
+    };
+
+    for (dialects) |dialect| {
+        try dialect.validate();
+    }
+}
 
 test "default dialect values" {
     const dialect = Dialect{};

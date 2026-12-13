@@ -41,6 +41,15 @@ pub const FileWriter = struct {
         self.file.close(self.io);
     }
 
+    /// Sets the dialect to a new provided version.
+    ///
+    /// This is a safe API for changing the `Dialect` which validates it
+    /// before setting it.
+    pub fn setDialect(self: *FileWriter, dialect: Dialect) Dialect.Error!void {
+        try dialect.validate();
+        self.dialect = dialect;
+    }
+
     /// Writes one CSV record in the file.
     ///
     /// Fields are quoted when necessary. Quotes inside quoted fields are
@@ -49,7 +58,7 @@ pub const FileWriter = struct {
         self: *FileWriter,
         fields: []const []const u8,
     ) !void {
-        var writer = Writer.init(
+        var writer = try Writer.init(
             &self.file_writer.interface,
             self.dialect,
         );
@@ -69,7 +78,7 @@ pub const FileWriter = struct {
         self: *FileWriter,
         field: []const u8,
     ) !void {
-        var writer = Writer.init(
+        var writer = try Writer.init(
             &self.file_writer.interface,
             self.dialect,
         );
